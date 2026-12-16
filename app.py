@@ -1,3 +1,5 @@
+from hashlib import sha256
+
 import streamlit as st
 
 from src.comparison import compare_documents
@@ -16,6 +18,12 @@ def render_single_document_section() -> None:
         key="single_document_file",
         help="Upload one text-based PDF for summarization and question answering.",
     )
+
+    document = sha256(uploaded_file.getvalue()).hexdigest() if uploaded_file else None
+    if st.session_state.get("document_id") != document:
+        st.session_state["document_id"] = document
+        for key in ("summary", "document_question", "extracted_text_preview"):
+            st.session_state.pop(key, None)
 
     if uploaded_file is None:
         return
@@ -36,11 +44,18 @@ def render_single_document_section() -> None:
             )
             return
 
-        with st.spinner("Gemini is reading your research paper..."):
-            summary = summarize_text(text)
-
-        st.subheader("AI Summary")
-        st.markdown(summary)
+        if len(text) > 30000:
+            st.caption("Summary and answers use the first 30,000 characters.")
+        if "summary" not in st.session_state:
+            if st.button("Generate Summary"):
+                try:
+                    with st.spinner("Generating summary..."):
+                        st.session_state["summary"] = summarize_text(text)
+                except RuntimeError as exc:
+                    st.error(str(exc))
+        if "summary" in st.session_state:
+            st.subheader("AI Summary")
+            st.markdown(st.session_state["summary"])
 
         st.subheader("Ask a Question About the Document")
 
@@ -70,11 +85,10 @@ def render_single_document_section() -> None:
             key="extracted_text_preview",
         )
 
-    except ValueError as exc:
+    except (ValueError, RuntimeError) as exc:
         st.error(str(exc))
-    except Exception as error:
-        st.error(f"Analysis error: {error}")
-        print(f"Analysis error: {type(error).__name__}: {error}")
+    except Exception:
+        st.error("Analysis failed. Check the PDF and try again.")
 
 
 def render_comparison_section() -> None:
@@ -97,6 +111,7 @@ def render_comparison_section() -> None:
             key="comparison_file_b",
         )
 
+    st.caption("Comparison uses the first 15,000 characters of each PDF.")
     if not st.button("Compare Documents", key="compare_documents_button"):
         return
 
@@ -129,10 +144,10 @@ def render_comparison_section() -> None:
         st.subheader("Comparison Report")
         st.markdown(comparison)
 
-    except ValueError as exc:
+    except (ValueError, RuntimeError) as exc:
         st.error(str(exc))
-    except Exception as exc:
-        st.exception(exc)
+    except Exception:
+        st.error("Comparison failed. Check both PDFs and try again.")
 
 
 def main() -> None:
