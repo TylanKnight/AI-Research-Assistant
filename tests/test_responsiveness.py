@@ -54,3 +54,12 @@ def test_empty_comparison(a, b):
         with pytest.raises(ValueError, match="No text"):
             compare_documents(a, b)
         client.assert_not_called()
+
+
+def test_source_comparison():
+    with patch("src.comparison.GeminiService") as client:
+        client.return_value.generate.side_effect = RuntimeError("private detail")
+        report = compare_documents("Study\nMethod: randomized", "Study\nMethod: observational")
+        assert "Source comparison only" in report and "private detail" not in report
+        assert "| Same | Study | Study |" in report
+        assert "| Changed |" in report and "randomized" in report and "observational" in report
