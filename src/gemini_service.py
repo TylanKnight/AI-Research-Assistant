@@ -10,14 +10,14 @@ class GeminiService:
 
     MODELS = ("gemini-3.5-flash", "gemini-3.5-flash-lite")
 
-    def __init__(self):
+    def __init__(self, *, timeout_ms=30000):
         key = os.getenv("GEMINI_API_KEY")
         if not key:
             raise RuntimeError("AI service is not configured.")
         self.client = genai.Client(
             api_key=key,
             http_options=types.HttpOptions(
-                timeout=30000, retry_options=types.HttpRetryOptions(attempts=1)
+                timeout=timeout_ms, retry_options=types.HttpRetryOptions(attempts=1)
             ),
         )
 
@@ -33,3 +33,4 @@ class GeminiService:
                 if getattr(exc, "code", None) not in (429, 503):
                     raise RuntimeError("AI request failed. Please try again later.") from exc
         raise RuntimeError("AI service is busy or returned no text. Please try again later.")
+

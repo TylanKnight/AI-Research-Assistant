@@ -30,7 +30,7 @@ Avoid unsupported causal claims and do not assume statistical significance.
 Source JSON follows.
 """
     try:
-        return GeminiService().generate(prompt + json.dumps(documents, ensure_ascii=False))
+        return GeminiService(timeout_ms=90000).generate(prompt + json.dumps(documents, ensure_ascii=False))
     except RuntimeError as error:
         cause = error.__cause__
         code = getattr(cause, "code", None)
@@ -63,3 +63,4 @@ def source_comparison(documents, status):
             label = "Same" if left == right else "Changed" if tag == "equal" else "Unmatched"
             output.append(f"| {label} | {cell(left)} | {cell(right)} |")
     return "\n".join(output)
+
