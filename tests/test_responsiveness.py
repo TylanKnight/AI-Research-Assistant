@@ -36,8 +36,21 @@ def test_timeout(monkeypatch):
 
 
 def test_comparison():
-    with patch.object(GeminiService, "__init__", return_value=None), patch.object(GeminiService, "generate", side_effect=["first snapshot", "second snapshot", "report"]) as generate:
-        assert compare_documents("a", "b") == "report"
-        for snapshot in ("first snapshot", "second snapshot"):
-            assert snapshot in generate.call_args.args[0]
+    import json
 
+    with patch("src.comparison.GeminiService") as client:
+        generate = client.return_value.generate
+        generate.return_value = "report"
+        assert compare_documents("A" * 15001, "B" * 15002, "a.pdf", "b.pdf") == "report"
+        generate.assert_called_once()
+        docs = json.loads(generate.call_args.args[0].splitlines()[-1])
+        for label in ("A", "B"):
+            assert docs[label] == {"filename": label.lower() + ".pdf", "excerpt": label * 15000}
+
+
+@pytest.mark.parametrize("a,b", [("", "text"), ("text", "  ")])
+def test_empty_comparison(a, b):
+    with patch("src.comparison.GeminiService") as client:
+        with pytest.raises(ValueError, match="No text"):
+            compare_documents(a, b)
+        client.assert_not_called()
